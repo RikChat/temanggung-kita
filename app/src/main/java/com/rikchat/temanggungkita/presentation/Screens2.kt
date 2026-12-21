@@ -37,6 +37,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rikchat.temanggungkita.domain.model.*
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.rikchat.temanggungkita.notifications.NotifMode
+import com.rikchat.temanggungkita.notifications.NotificationHelper
 
 // Perkiraan koordinat kecamatan untuk peta skematik (lat, lng).
 val DistrictCoords: Map<String, Pair<Double, Double>> = mapOf(
@@ -754,10 +760,10 @@ fun NotificationsScreen(viewModel: MainViewModel, state: UiState) {
 }
 
 @Composable
-fun GuestPrompt(title: String, body: String, viewModel: MainViewModel) {
+fun GuestPrompt(title: String, body: String, viewModel: MainViewModel, fill: Boolean = true) {
     Column(
         Modifier
-            .fillMaxSize()
+            .then(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -782,6 +788,97 @@ fun GuestPrompt(title: String, body: String, viewModel: MainViewModel) {
             Icon(Icons.Outlined.Login, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Masuk / Daftar", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+
+/** Pengaturan notifikasi Android di Profil (juga untuk tamu). */
+@Composable
+fun NotificationSettingsCard(viewModel: MainViewModel, state: UiState) {
+    val context = LocalContext.current
+    var permissionGranted by remember {
+        mutableStateOf(NotificationHelper.permissionGranted(context))
+    }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        permissionGranted = granted
+        if (granted) viewModel.setNotifEnabled(true)
+    }
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth().shadow(3.dp, RoundedCornerShape(20.dp))
+    ) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Outlined.Notifications, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Notifikasi HP", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Kabar warga, komentar, konfirmasi, pengumuman. " +
+                            "Diperiksa berkala, bisa terlambat beberapa menit.",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = state.notifEnabled,
+                    onCheckedChange = { on ->
+                        if (on && !permissionGranted && Build.VERSION.SDK_INT >= 33) {
+                            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            viewModel.setNotifEnabled(on)
+                        }
+                    }
+                )
+            }
+            if (state.notifEnabled) {
+                Row(
+                    Modifier.padding(start = 52.dp, end = 16.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterPill("Semua", state.notifMode == NotifMode.SEMUA) {
+                        viewModel.setNotifMode(NotifMode.SEMUA)
+                    }
+                    FilterPill("Postingan baru saja", state.notifMode == NotifMode.POSTINGAN_SAJA) {
+                        viewModel.setNotifMode(NotifMode.POSTINGAN_SAJA)
+                    }
+                }
+                if (!permissionGranted) {
+                    Text(
+                        "Izin notifikasi belum diberikan. Nyalakan sakelar di atas " +
+                            "atau izinkan lewat pengaturan HP.",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 52.dp, end = 16.dp, bottom = 6.dp)
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        if (!permissionGranted && Build.VERSION.SDK_INT >= 33) {
+                            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            viewModel.testNotification()
+                        }
+                    },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.padding(start = 52.dp, end = 16.dp, bottom = 10.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.NotificationsActive, contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Tes Notifikasi", fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }
@@ -818,11 +915,20 @@ fun ProfileScreen(viewModel: MainViewModel, state: UiState) {
             }
         }
         if (!state.loggedIn) {
-            GuestPrompt(
-                title = "Kamu sedang melihat sebagai tamu",
-                body = "Masuk untuk posting kabar, berkomentar, menyimpan bookmark, dan mengumpulkan poin warga.",
-                viewModel = viewModel
-            )
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            ) {
+                GuestPrompt(
+                    title = "Kamu sedang melihat sebagai tamu",
+                    body = "Masuk untuk posting kabar, berkomentar, menyimpan bookmark, dan mengumpulkan poin warga.",
+                    viewModel = viewModel,
+                    fill = false
+                )
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    NotificationSettingsCard(viewModel, state)
+                }
+                Spacer(Modifier.height(24.dp))
+            }
             return@Column
         }
         val me = state.me!!
@@ -1059,6 +1165,7 @@ fun ProfileScreen(viewModel: MainViewModel, state: UiState) {
                     PostCard(post, state, viewModel)
                 }
             }
+            item { NotificationSettingsCard(viewModel, state) }
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -1189,7 +1296,7 @@ fun ProfileScreen(viewModel: MainViewModel, state: UiState) {
                     LogoPin(size = 40.dp)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Temanggung Kita v1.1.1", fontWeight = FontWeight.Bold, fontSize = 13.sp
+                        "Temanggung Kita v1.2.0", fontWeight = FontWeight.Bold, fontSize = 13.sp
                     )
                     Text(
                         "Pengembang: Thoriq Ichsani — Temanggung, Jawa Tengah, Indonesia",

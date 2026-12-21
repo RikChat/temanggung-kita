@@ -37,6 +37,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rikchat.temanggungkita.domain.model.*
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.rikchat.temanggungkita.notifications.NotificationHelper
+import com.rikchat.temanggungkita.notifications.NotifyScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URL
@@ -163,6 +171,7 @@ fun TemanggungKitaRoot(viewModel: MainViewModel) {
                 viewModel.showMessage(null)
             }
         }
+        NotificationPermissionPrompt()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
                 state.showAuth -> AuthScreen(viewModel, state)
@@ -185,6 +194,61 @@ fun TemanggungKitaRoot(viewModel: MainViewModel) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Penjelasan ramah sebelum meminta izin notifikasi Android 13+.
+ * Ditampilkan sekali; pengguna bisa mengaktifkannya lagi dari Profil.
+ */
+@Composable
+private fun NotificationPermissionPrompt() {
+    val context = LocalContext.current
+    var show by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) NotifyScheduler.checkNow(context)
+    }
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("temanggung_kita", Context.MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            !NotificationHelper.permissionGranted(context) &&
+            !prefs.getBoolean("notifPermissionAsked", false)
+        ) {
+            show = true
+        }
+    }
+    if (show) {
+        AlertDialog(
+            onDismissRequest = { show = false },
+            title = { Text("Aktifkan notifikasi?") },
+            text = {
+                Text(
+                    "Temanggung Kita bisa memberi tahu kabar warga baru, komentar, " +
+                        "konfirmasi, dan pengumuman admin lewat notifikasi HP. " +
+                        "Pemeriksaannya berkala, jadi bisa terlambat beberapa menit. " +
+                        "Bisa dimatikan kapan saja di Profil."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    show = false
+                    context.getSharedPreferences("temanggung_kita", Context.MODE_PRIVATE)
+                        .edit().putBoolean("notifPermissionAsked", true).apply()
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }) { Text("Izinkan") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    show = false
+                    context.getSharedPreferences("temanggung_kita", Context.MODE_PRIVATE)
+                        .edit().putBoolean("notifPermissionAsked", true).apply()
+                }) { Text("Nanti saja") }
+            }
+        )
     }
 }
 

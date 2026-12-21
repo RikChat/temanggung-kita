@@ -10,6 +10,10 @@ import com.rikchat.temanggungkita.data.local.QueuePostEntity
 import com.rikchat.temanggungkita.data.remote.Api
 import com.rikchat.temanggungkita.data.remote.ApiException
 import com.rikchat.temanggungkita.domain.model.*
+import com.rikchat.temanggungkita.notifications.NotifMode
+import com.rikchat.temanggungkita.notifications.NotifPrefs
+import com.rikchat.temanggungkita.notifications.NotificationHelper
+import com.rikchat.temanggungkita.notifications.NotifyScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,6 +64,8 @@ data class UiState(
     val adminLoading: Boolean = false,
     val queued: List<QueuePostEntity> = emptyList(),
     val dataSaver: Boolean = false,
+    val notifEnabled: Boolean = true,
+    val notifMode: NotifMode = NotifMode.SEMUA,
     val darkTheme: Boolean? = null,
     val ethicsAccepted: Boolean = false,
     val busy: Boolean = false,
@@ -91,6 +97,8 @@ class MainViewModel @Inject constructor(
                 guest = token == null && prefs.getBoolean("guest", false),
                 showAuth = token == null && !prefs.getBoolean("guest", false),
                 dataSaver = prefs.getBoolean("dataSaver", false),
+                notifEnabled = NotifPrefs(app).enabled,
+                notifMode = NotifPrefs(app).mode,
                 darkTheme = if (prefs.contains("darkTheme")) prefs.getBoolean("darkTheme", false) else null,
                 ethicsAccepted = prefs.getBoolean("ethics", false)
             )
@@ -876,6 +884,48 @@ class MainViewModel @Inject constructor(
     }
 
     // ---------- Pengaturan ----------
+    // ---------- Pengaturan notifikasi Android ----------
+    fun setNotifEnabled(value: Boolean) {
+        val app = getApplication<Application>()
+        NotifPrefs(app).enabled = value
+        _state.update { it.copy(notifEnabled = value) }
+        if (value) {
+            NotifyScheduler.schedule(app)
+            NotifyScheduler.checkNow(app)
+        } else {
+            NotifyScheduler.cancel(app)
+        }
+    }
+
+    fun setNotifMode(mode: NotifMode) {
+        NotifPrefs(getApplication()).mode = mode
+        _state.update { it.copy(notifMode = mode) }
+    }
+
+    /** Tombol Tes Notifikasi di Profil: membuktikan notifikasi sampai di HP. */
+    fun testNotification() {
+        val app = getApplication<Application>()
+        val shown = NotificationHelper.show(
+            app, NotificationHelper.idFor("tes:${System.currentTimeMillis()}"),
+            "Temanggung Kita",
+            "Tes berhasil. Notifikasi kabar warga akan muncul seperti ini."
+        )
+        showMessage(
+            if (shown) "Notifikasi tes terkirim, periksa bilah notifikasi HP."
+            else "Izin notifikasi belum diberikan. Izinkan dulu di pengaturan HP."
+        )
+    }
+
+    /** Ketukan notifikasi Android: buka postingan terkait / tab Notifikasi. */
+    fun handleNotificationIntent(postId: String?, tab: String?) {
+        if (postId.isNullOrBlank() && tab == null) return
+        _state.update { it.copy(showAuth = false, showCreate = false, showAdmin = false) }
+        when {
+            !postId.isNullOrBlank() -> openDetail(postId)
+            tab == "NOTIFIKASI" -> setTab(Tab.NOTIFIKASI)
+        }
+    }
+
     fun setDataSaver(value: Boolean) {
         prefs.edit().putBoolean("dataSaver", value).apply()
         _state.update { it.copy(dataSaver = value) }
