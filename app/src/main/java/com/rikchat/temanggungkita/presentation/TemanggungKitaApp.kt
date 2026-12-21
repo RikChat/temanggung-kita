@@ -195,12 +195,15 @@ private fun BottomBar(viewModel: MainViewModel, state: UiState) {
         shadowElevation = 8.dp,
         tonalElevation = 2.dp
     ) {
+        // Ruang ekstra di atas agar lingkaran Posting terangkat utuh di dalam
+        // batas bar (tanpa offset negatif yang terpotong tepi Surface).
         Row(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 4.dp)
+                .padding(top = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.Bottom
         ) {
             NavItem(
                 label = "Beranda",
@@ -214,15 +217,14 @@ private fun BottomBar(viewModel: MainViewModel, state: UiState) {
                 selected = state.tab == Tab.PETA,
                 modifier = Modifier.weight(1f)
             ) { viewModel.setTab(Tab.PETA) }
-            // Tombol + hijau tua lingkaran besar terangkat
+            // Tombol + hijau tua: lingkaran utuh, label terbaca penuh di bawahnya
             Column(
                 Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     Modifier
-                        .offset(y = (-14).dp)
-                        .size(58.dp)
+                        .size(56.dp)
                         .shadow(8.dp, CircleShape)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
@@ -235,10 +237,10 @@ private fun BottomBar(viewModel: MainViewModel, state: UiState) {
                         modifier = Modifier.size(30.dp)
                     )
                 }
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    "Posting", fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.offset(y = (-10).dp)
+                    "Posting", fontSize = 12.sp, maxLines = 1, softWrap = false,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Box(Modifier.weight(1f)) {
@@ -297,7 +299,7 @@ private fun NavItem(
             Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(24.dp))
         }
         Text(
-            label, fontSize = 12.sp, color = color,
+            label, fontSize = 12.sp, color = color, maxLines = 1, softWrap = false,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
     }
@@ -385,11 +387,78 @@ fun HomeScreen(viewModel: MainViewModel, state: UiState) {
                 )
             )
         }
-        Text(
-            "Kecamatan", fontWeight = FontWeight.Bold, fontSize = 15.sp,
-            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp)
-        )
+        // Filter ringkas: label kecil + baris chip geser; urutan jadi satu pil.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Kecamatan", fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.weight(1f))
+            if (state.queued.isNotEmpty()) {
+                Icon(
+                    Icons.Outlined.CloudUpload, contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.tertiary
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "${state.queued.size} antrean", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            var sortOpen by remember { mutableStateOf(false) }
+            Box {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                        .clickable { sortOpen = true }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Urut: ${state.sort.label}", fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1, softWrap = false
+                    )
+                    Icon(
+                        Icons.Filled.ArrowDropDown, contentDescription = "Pilih urutan",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
+                    SortMode.entries.forEach { sort ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    sort.label,
+                                    fontWeight = if (state.sort == sort) FontWeight.Bold
+                                    else FontWeight.Normal,
+                                    color = if (state.sort == sort)
+                                        MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface
+                                )
+                            },
+                            onClick = {
+                                sortOpen = false
+                                viewModel.setSort(sort)
+                            }
+                        )
+                    }
+                }
+            }
+        }
         LazyRow(
+            Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -403,10 +472,12 @@ fun HomeScreen(viewModel: MainViewModel, state: UiState) {
             }
         }
         Text(
-            "Category", fontWeight = FontWeight.Bold, fontSize = 15.sp,
+            "Kategori", fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
         )
         LazyRow(
+            Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -423,39 +494,7 @@ fun HomeScreen(viewModel: MainViewModel, state: UiState) {
                 }
             }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SortMode.entries.forEach { sort ->
-                val selected = state.sort == sort
-                Text(
-                    sort.label, fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable { viewModel.setSort(sort) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            if (state.queued.isNotEmpty()) {
-                Icon(
-                    Icons.Outlined.CloudUpload, contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.tertiary
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    "${state.queued.size} antrean", fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.tertiary
-                )
-            }
-        }
+        Spacer(Modifier.height(10.dp))
         PullToRefreshBox(
             isRefreshing = state.feedRefreshing,
             onRefresh = {
