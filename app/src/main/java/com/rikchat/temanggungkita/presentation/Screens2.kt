@@ -1184,7 +1184,7 @@ fun ProfileScreen(viewModel: MainViewModel, state: UiState) {
                     LogoPin(size = 40.dp)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Temanggung Kita v1.1.0", fontWeight = FontWeight.Bold, fontSize = 13.sp
+                        "Temanggung Kita v1.1.1", fontWeight = FontWeight.Bold, fontSize = 13.sp
                     )
                     Text(
                         "Pengembang: Thoriq Ichsani — Temanggung, Jawa Tengah, Indonesia",

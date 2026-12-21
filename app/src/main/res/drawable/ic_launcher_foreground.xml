@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Pin lokasi hijau tua -->
-    <path android:fillColor="#1E5B4A" android:pathData="M54,96 C54,96 24,66 24,44 C24,27 37,14 54,14 C71,14 84,27 84,44 C84,66 54,96 54,96 Z"/>
-    <!-- Lingkaran krem -->
-    <path android:fillColor="#F4F1E8" android:pathData="M54,62 m-21,0 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0"/>
-    <!-- Matahari mustard -->
-    <path android:fillColor="#E3B34C" android:pathData="M62,36 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"/>
-    <!-- Gunung sage -->
-    <path android:fillColor="#8FAE9B" android:pathData="M36,60 L50,38 L58,50 L64,43 L73,60 Z"/>
-    <!-- Punggung gunung hijau tua -->
-    <path android:fillColor="#1E5B4A" android:pathData="M36,60 L50,38 L54,45 L48,60 Z"/>
+    <!-- Daun tembakau: ciri khas Temanggung -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.84" android:scaleY="0.84">
+        <!-- Tangkai -->
+        <path android:strokeColor="#1E5B4A" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M54,86 L54,97"/>
+        <!-- Badan daun -->
+        <path android:fillColor="#2E7D52" android:pathData="M54,14 C68,24 80,34 83,50 C85,66 74,82 57,90 C55,91 53,91 51,90 C34,82 23,66 25,50 C28,34 40,24 54,14 Z"/>
+        <!-- Separuh kanan lebih gelap -->
+        <path android:fillColor="#1B5E3E" android:pathData="M54,14 C68,24 80,34 83,50 C85,66 74,82 57,90 C55,91 54,91 54,90 L54,14 Z"/>
+        <!-- Urat daun krem -->
+        <path android:strokeColor="#F4F1E8" android:strokeWidth="4.2" android:strokeLineCap="round" android:pathData="M54,20 L54,88"/>
+        <path android:strokeColor="#F4F1E8" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M54,38 Q62,32 70,30 M54,38 Q46,32 38,30 M54,54 Q64,48 73,46 M54,54 Q44,48 35,46 M54,70 Q61,65 68,63 M54,70 Q47,65 40,63"/>
+    </group>
 </vector>

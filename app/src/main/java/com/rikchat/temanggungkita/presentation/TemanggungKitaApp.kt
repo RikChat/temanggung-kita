@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -105,44 +106,47 @@ fun TemanggungKitaTheme(dark: Boolean, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
 }
 
-// ---------- Logo pin gunung ----------
+// ---------- Logo daun tembakau ----------
 @Composable
 fun LogoPin(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 40.dp) {
     Canvas(modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        // Badan pin hijau tua
-        val pin = Path().apply {
-            moveTo(w * 0.5f, h * 0.98f)
-            cubicTo(w * 0.5f, h * 0.98f, w * 0.08f, h * 0.62f, w * 0.08f, h * 0.38f)
-            cubicTo(w * 0.08f, h * 0.16f, w * 0.27f, h * 0.02f, w * 0.5f, h * 0.02f)
-            cubicTo(w * 0.73f, h * 0.02f, w * 0.92f, h * 0.16f, w * 0.92f, h * 0.38f)
-            cubicTo(w * 0.92f, h * 0.62f, w * 0.5f, h * 0.98f, w * 0.5f, h * 0.98f)
+        fun x(v: Float) = w * v / 108f
+        fun y(v: Float) = h * v / 108f
+        // Tangkai
+        drawLine(DeepGreen, Offset(x(54f), y(86f)), Offset(x(54f), y(97f)), strokeWidth = w * 0.046f, cap = StrokeCap.Round)
+        // Badan daun tembakau
+        val leaf = Path().apply {
+            moveTo(x(54f), y(14f))
+            cubicTo(x(68f), y(24f), x(80f), y(34f), x(83f), y(50f))
+            cubicTo(x(85f), y(66f), x(74f), y(82f), x(57f), y(90f))
+            cubicTo(x(55f), y(91f), x(53f), y(91f), x(51f), y(90f))
+            cubicTo(x(34f), y(82f), x(23f), y(66f), x(25f), y(50f))
+            cubicTo(x(28f), y(34f), x(40f), y(24f), x(54f), y(14f))
             close()
         }
-        drawPath(pin, DeepGreen)
-        // Lingkaran krem di dalam
-        drawCircle(Cream, radius = w * 0.30f, center = Offset(w * 0.5f, h * 0.38f))
-        // Matahari mustard
-        drawCircle(Mustard, radius = w * 0.11f, center = Offset(w * 0.60f, h * 0.30f))
-        // Gunung sage + hijau
-        val mountain = Path().apply {
-            moveTo(w * 0.26f, h * 0.54f)
-            lineTo(w * 0.44f, h * 0.30f)
-            lineTo(w * 0.55f, h * 0.44f)
-            lineTo(w * 0.64f, h * 0.36f)
-            lineTo(w * 0.76f, h * 0.54f)
+        drawPath(leaf, Color(0xFF2E7D52))
+        // Separuh kanan lebih gelap
+        val right = Path().apply {
+            moveTo(x(54f), y(14f))
+            cubicTo(x(68f), y(24f), x(80f), y(34f), x(83f), y(50f))
+            cubicTo(x(85f), y(66f), x(74f), y(82f), x(57f), y(90f))
+            cubicTo(x(55f), y(91f), x(54f), y(91f), x(54f), y(90f))
+            lineTo(x(54f), y(14f))
             close()
         }
-        drawPath(mountain, Sage)
-        val ridge = Path().apply {
-            moveTo(w * 0.26f, h * 0.54f)
-            lineTo(w * 0.44f, h * 0.30f)
-            lineTo(w * 0.50f, h * 0.38f)
-            lineTo(w * 0.44f, h * 0.54f)
-            close()
+        drawPath(right, Color(0xFF1B5E3E))
+        // Urat daun krem
+        drawLine(Cream, Offset(x(54f), y(20f)), Offset(x(54f), y(88f)), strokeWidth = w * 0.039f, cap = StrokeCap.Round)
+        val veins = listOf(
+            Triple(38f, 70f, 30f), Triple(38f, 38f, 30f),
+            Triple(54f, 73f, 46f), Triple(54f, 35f, 46f),
+            Triple(70f, 68f, 63f), Triple(70f, 40f, 63f)
+        )
+        veins.forEach { (fromY, toX, toY) ->
+            drawLine(Cream, Offset(x(54f), y(fromY)), Offset(x(toX), y(toY)), strokeWidth = w * 0.024f, cap = StrokeCap.Round)
         }
-        drawPath(ridge, DeepGreen)
     }
 }
 
