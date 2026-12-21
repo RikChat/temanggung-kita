@@ -4,23 +4,30 @@ Forum komunitas hiper-lokal Kabupaten Temanggung + direktori ruang tenang & fasi
 Android native: Kotlin + Jetpack Compose + Material 3, Clean Architecture + MVVM, `StateFlow`, Hilt,
 Room offline-first. Pengembang: **Thoriq Ichsani — Temanggung, Jawa Tengah, Indonesia**.
 
-## Status jujur v1.0.0
+## Status v1.1.0 (21 Des 2026)
 
-- Berfungsi nyata **offline-first** di perangkat: feed, filter kecamatan/kategori, sort
-  (Terbaru / Paling Dikonfirmasi / Darurat), pencarian, bookmark, konfirmasi komunitas
-  (*Masih terjadi* / *Sudah beres*, unik per pengguna lokal), komentar berjenjang maks 3 level
-  + upvote, report 5 alasan + auto-hide pada 3 laporan, rate limiting akun baru lokal,
-  panel moderasi lokal (pending/approved/rejected, pin, suspend), mode hemat data,
-  modal etika sebelum posting pertama, profil + badge reputasi + kecamatan favorit +
-  export/delete account, antrean offline (`syncState=pending`).
-- Data awal adalah **data contoh** bertanda `[Contoh]`.
-- Auth saat ini lokal (nama/email). **Supabase Auth OTP, Realtime, Storage, dan FCM push
-  belum live** — skema + RLS siap di `supabase/schema.sql`, kontrak repository siap
-  diimplementasikan sebagai `SupabaseCommunityRepository` saat project Supabase tersedia.
-  Tidak ada kredensial di repo.
-- Peta saat ini **peta skematik Compose** (pin perkiraan tingkat kecamatan, layer
-  Kejadian Aktif & Fasilitas) + deep link navigasi eksternal (geo:). MapLibre/OSM
-  direncanakan sebagai pengganti kanvas skematik; izin lokasi hanya coarse/foreground.
+- Desain baru mengikuti referensi: latar krem `#F4F1E8`, hijau tua `#1E5B4A`, sage,
+  mustard; header logo pin gunung + cari + lonceng badge; chip Kecamatan (20) &
+  Category; kartu putih radius 20dp dengan pil label/status berwarna dan tombol pil
+  outline; bottom nav krem dengan tombol **+** hijau tua terangkat (Posting).
+  Tema gelap menyesuaikan. Ikon aplikasi pin gunung hijau latar krem.
+- **Backend online nyata**: POST JSON ke
+  `https://chat-app-sigma-pearl.vercel.app/api/temanggung` (`{"action": ...}` +
+  `?action=...`). Register/login/sesi tersimpan, mode tamu baca-saja, feed nyata
+  (data `[Contoh]` dihapus), posting + foto terkompresi (JPEG maks lebar 1080,
+  kualitas ~70, base64 maks 400KB), komentar berjenjang maks 3 + upvote,
+  konfirmasi Masih Terjadi/Sudah Beres, bookmark, report 5 alasan, hapus postingan
+  sendiri, fasilitas + tambah titik + verifikasi warga + deep link `geo:`,
+  notifikasi + tandai dibaca, profil badge/poin/favorit/bookmark/postingan saya/
+  ubah profil/ganti kata sandi/export JSON/hapus akun/keluar, panel moderasi admin
+  (approve/reject/pin/unpin/verifyPost/suspend/unsuspend/verifyFacilityAdmin).
+- Offline: cache Room untuk feed & fasilitas, antrean posting offline terkirim
+  otomatis saat online, mode hemat data (foto tidak dimuat otomatis).
+- Peta masih **skematik** (pin perkiraan tingkat kecamatan) + deep link peta
+  eksternal; belum MapLibre/OSM dan belum GPS presisi. Push notification FCM belum
+  ada — notifikasi diambil dari backend saat aplikasi dibuka/disegarkan.
+- `versionName 1.1.0`, `versionCode 2`, package & label sama, signing debug sama
+  sehingga terpasang menimpa v1.0.0.
 
 ## 1. Struktur folder
 
@@ -29,14 +36,11 @@ temanggung-kita/
 ├── app/src/main/java/com/rikchat/temanggungkita/
 │   ├── MainActivity.kt                  # edge-to-edge, setContent
 │   ├── TemanggungKitaApp.kt             # @HiltAndroidApp
-│   ├── di/AppModule.kt                  # Hilt: Room + binding repository
-│   ├── domain/
-│   │   ├── model/Models.kt              # kecamatan, kategori, status, AppResult
-│   │   └── repository/Repositories.kt   # kontrak CommunityRepository
+│   ├── di/AppModule.kt                  # Hilt: Room
+│   ├── domain/model/Models.kt           # kecamatan, kategori, model backend
 │   ├── data/
-│   │   ├── local/Entities.kt            # Room entities
-│   │   ├── local/AppDatabase.kt         # DAO + database
-│   │   └── repository/RoomCommunityRepository.kt  # offline-first + seed contoh
+│   │   ├── local/                       # Room: cache JSON + antrean offline
+│   │   └── remote/Api.kt                # klien POST JSON /api/temanggung
 │   └── presentation/
 │       ├── MainViewModel.kt             # MVVM, UiState StateFlow (unidirectional)
 │       └── TemanggungKitaApp.kt         # Compose: Beranda, Peta & Fasilitas,

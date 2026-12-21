@@ -12,7 +12,7 @@ export GRADLE_OPTS="-XX:MaxMetaspaceSize=448m -Xms64m -Xmx640m -XX:+UseSerialGC"
 GRADLE_BIN=$(ls $HOME/workspace/.gradle/wrapper/dists/gradle-8.12-all/*/gradle-8.12/bin/gradle | head -1)
 for i in $(seq 1 15); do
   echo "=== iter $i"
-  $GRADLE_BIN :app:assembleDebug > /tmp/tk-build.log 2>&1
+  $GRADLE_BIN :app:assembleDebug :app:testDebugUnitTest > /tmp/tk-build.log 2>&1
   ec=$?
   grep -E "BUILD|error:" /tmp/tk-build.log | tail -3
   if [ $ec -eq 0 ]; then echo BUILD_OK; exit 0; fi

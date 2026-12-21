@@ -1,176 +1,497 @@
 package com.rikchat.temanggungkita.presentation
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import com.rikchat.temanggungkita.data.local.*
+import androidx.compose.ui.unit.sp
 import com.rikchat.temanggungkita.domain.model.*
-import java.text.SimpleDateFormat
-import java.util.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.URL
 
-private val Teal = Color(0xFF00695C)
-private val Amber = Color(0xFFFF8F00)
+// ---------- Palet referensi: krem, hijau tua, sage, mustard ----------
+val Cream = Color(0xFFF4F1E8)
+val CreamSurface = Color(0xFFFFFDF7)
+val DeepGreen = Color(0xFF1E5B4A)
+val Sage = Color(0xFF8FAE9B)
+val SageContainer = Color(0xFFDCE8DD)
+val Mustard = Color(0xFFE3B34C)
+val InkText = Color(0xFF20241F)
+val MutedText = Color(0xFF6B7268)
+
+private val LightColors = lightColorScheme(
+    primary = DeepGreen,
+    onPrimary = Color.White,
+    primaryContainer = SageContainer,
+    onPrimaryContainer = Color(0xFF143C30),
+    secondary = Color(0xFF5F7D6B),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE2EADF),
+    onSecondaryContainer = Color(0xFF2C3A30),
+    tertiary = Color(0xFF9A7414),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFF6E3B4),
+    onTertiaryContainer = Color(0xFF4A3703),
+    background = Cream,
+    onBackground = InkText,
+    surface = CreamSurface,
+    onSurface = InkText,
+    surfaceVariant = Color(0xFFECE7D8),
+    onSurfaceVariant = MutedText,
+    outline = Color(0xFFC9C2AE),
+    outlineVariant = Color(0xFFDDD6C2),
+    error = Color(0xFFB3261E),
+    onError = Color.White
+)
+
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFF7FC8A9),
+    onPrimary = Color(0xFF0C2B20),
+    primaryContainer = Color(0xFF1E5B4A),
+    onPrimaryContainer = Color(0xFFDCE8DD),
+    secondary = Sage,
+    onSecondary = Color(0xFF1C2A21),
+    secondaryContainer = Color(0xFF2C3A30),
+    onSecondaryContainer = Color(0xFFDCE8DD),
+    tertiary = Mustard,
+    onTertiary = Color(0xFF3A2B02),
+    tertiaryContainer = Color(0xFF57430D),
+    onTertiaryContainer = Color(0xFFF6E3B4),
+    background = Color(0xFF141A17),
+    onBackground = Color(0xFFE8EDE6),
+    surface = Color(0xFF1E2621),
+    onSurface = Color(0xFFE8EDE6),
+    surfaceVariant = Color(0xFF2A332D),
+    onSurfaceVariant = Color(0xFFA9B4A8),
+    outline = Color(0xFF4A554D),
+    outlineVariant = Color(0xFF39423C),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410)
+)
 
 @Composable
 fun TemanggungKitaTheme(dark: Boolean, content: @Composable () -> Unit) {
-    val colors = if (dark) darkColorScheme(primary = Color(0xFF80CBC4), secondary = Color(0xFFFFCC80))
-    else lightColorScheme(primary = Teal, secondary = Amber, background = Color(0xFFF7F5EF), surface = Color.White)
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
 }
 
-private data class Tab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
-private val Tabs = listOf(
-    Tab("Beranda", Icons.Default.Home), Tab("Peta", Icons.Default.Map),
-    Tab("Buat", Icons.Default.AddCircle), Tab("Notifikasi", Icons.Default.Notifications),
-    Tab("Profil", Icons.Default.Person)
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
+// ---------- Logo pin gunung ----------
 @Composable
-fun TemanggungKitaRoot(vm: MainViewModel) {
-    val state by vm.state.collectAsState()
-    val dark = state.profile.darkTheme ?: isSystemInDarkTheme()
+fun LogoPin(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 40.dp) {
+    Canvas(modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        // Badan pin hijau tua
+        val pin = Path().apply {
+            moveTo(w * 0.5f, h * 0.98f)
+            cubicTo(w * 0.5f, h * 0.98f, w * 0.08f, h * 0.62f, w * 0.08f, h * 0.38f)
+            cubicTo(w * 0.08f, h * 0.16f, w * 0.27f, h * 0.02f, w * 0.5f, h * 0.02f)
+            cubicTo(w * 0.73f, h * 0.02f, w * 0.92f, h * 0.16f, w * 0.92f, h * 0.38f)
+            cubicTo(w * 0.92f, h * 0.62f, w * 0.5f, h * 0.98f, w * 0.5f, h * 0.98f)
+            close()
+        }
+        drawPath(pin, DeepGreen)
+        // Lingkaran krem di dalam
+        drawCircle(Cream, radius = w * 0.30f, center = Offset(w * 0.5f, h * 0.38f))
+        // Matahari mustard
+        drawCircle(Mustard, radius = w * 0.11f, center = Offset(w * 0.60f, h * 0.30f))
+        // Gunung sage + hijau
+        val mountain = Path().apply {
+            moveTo(w * 0.26f, h * 0.54f)
+            lineTo(w * 0.44f, h * 0.30f)
+            lineTo(w * 0.55f, h * 0.44f)
+            lineTo(w * 0.64f, h * 0.36f)
+            lineTo(w * 0.76f, h * 0.54f)
+            close()
+        }
+        drawPath(mountain, Sage)
+        val ridge = Path().apply {
+            moveTo(w * 0.26f, h * 0.54f)
+            lineTo(w * 0.44f, h * 0.30f)
+            lineTo(w * 0.50f, h * 0.38f)
+            lineTo(w * 0.44f, h * 0.54f)
+            close()
+        }
+        drawPath(ridge, DeepGreen)
+    }
+}
+
+// ---------- Root ----------
+@Composable
+fun TemanggungKitaRoot(viewModel: MainViewModel) {
+    val state by viewModel.state.collectAsState()
+    val dark = state.darkTheme ?: isSystemInDarkTheme()
     TemanggungKitaTheme(dark) {
-        var tab by remember { mutableIntStateOf(0) }
-        var selectedPostId by remember { mutableStateOf<String?>(null) }
         val snackbar = remember { SnackbarHostState() }
         LaunchedEffect(state.message) {
-            state.message?.let { snackbar.showSnackbar(it); vm.clearMessage() }
+            state.message?.let {
+                snackbar.showSnackbar(it)
+                viewModel.showMessage(null)
+            }
         }
-        Scaffold(
-            snackbarHost = { SnackbarHost(snackbar) },
-            bottomBar = {
-                NavigationBar {
-                    Tabs.forEachIndexed { i, t ->
-                        NavigationBarItem(
-                            selected = tab == i, onClick = { tab = i; selectedPostId = null },
-                            icon = {
-                                BadgedBox(badge = {
-                                    if (t.label == "Notifikasi" && state.notifications.any { !it.isRead })
-                                        Badge { Text(state.notifications.count { !it.isRead }.toString()) }
-                                }) { Icon(t.icon, t.label) }
-                            },
-                            label = { Text(t.label) }
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            when {
+                state.showAuth -> AuthScreen(viewModel, state)
+                state.detailId != null -> DetailScreen(viewModel, state)
+                state.showCreate -> CreatePostScreen(viewModel, state)
+                state.showAdmin -> AdminScreen(viewModel, state)
+                else -> Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    snackbarHost = { SnackbarHost(snackbar) },
+                    bottomBar = { BottomBar(viewModel, state) }
+                ) { padding ->
+                    Box(Modifier.padding(padding)) {
+                        when (state.tab) {
+                            Tab.BERANDA -> HomeScreen(viewModel, state)
+                            Tab.PETA -> MapScreen(viewModel, state)
+                            Tab.NOTIFIKASI -> NotificationsScreen(viewModel, state)
+                            Tab.PROFIL -> ProfileScreen(viewModel, state)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(viewModel: MainViewModel, state: UiState) {
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        shadowElevation = 8.dp,
+        tonalElevation = 2.dp
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NavItem(
+                label = "Beranda",
+                icon = if (state.tab == Tab.BERANDA) Icons.Filled.Home else Icons.Outlined.Home,
+                selected = state.tab == Tab.BERANDA,
+                modifier = Modifier.weight(1f)
+            ) { viewModel.setTab(Tab.BERANDA) }
+            NavItem(
+                label = "Peta",
+                icon = if (state.tab == Tab.PETA) Icons.Filled.Place else Icons.Outlined.Place,
+                selected = state.tab == Tab.PETA,
+                modifier = Modifier.weight(1f)
+            ) { viewModel.setTab(Tab.PETA) }
+            // Tombol + hijau tua lingkaran besar terangkat
+            Column(
+                Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    Modifier
+                        .offset(y = (-14).dp)
+                        .size(58.dp)
+                        .shadow(8.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable { viewModel.openCreate() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Add, contentDescription = "Posting",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+                Text(
+                    "Posting", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.offset(y = (-10).dp)
+                )
+            }
+            Box(Modifier.weight(1f)) {
+                NavItem(
+                    label = "Notifikasi",
+                    icon = if (state.tab == Tab.NOTIFIKASI) Icons.Filled.Notifications
+                    else Icons.Outlined.Notifications,
+                    selected = state.tab == Tab.NOTIFIKASI,
+                    modifier = Modifier.fillMaxWidth()
+                ) { viewModel.setTab(Tab.NOTIFIKASI) }
+                if (state.unread > 0) {
+                    Badge(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .offset(x = 14.dp, y = 2.dp),
+                        containerColor = MaterialTheme.colorScheme.error
+                    ) { Text(if (state.unread > 99) "99+" else state.unread.toString()) }
+                }
+            }
+            NavItem(
+                label = "Profil",
+                icon = if (state.tab == Tab.PROFIL) Icons.Filled.Person else Icons.Outlined.Person,
+                selected = state.tab == Tab.PROFIL,
+                modifier = Modifier.weight(1f)
+            ) { viewModel.setTab(Tab.PROFIL) }
+        }
+    }
+}
+
+@Composable
+private fun NavItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val color = if (selected) MaterialTheme.colorScheme.primary
+    else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else Color.Transparent
+                )
+                .padding(horizontal = 16.dp, vertical = 3.dp)
+        ) {
+            Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(24.dp))
+        }
+        Text(
+            label, fontSize = 12.sp, color = color,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
+
+// ---------- Header ----------
+@Composable
+fun AppHeader(state: UiState, viewModel: MainViewModel, onSearchClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LogoPin(size = 42.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Temanggung Kita", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.Place, contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    "Temanggung", fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        IconButton(onClick = onSearchClick) {
+            Icon(Icons.Outlined.Search, contentDescription = "Cari")
+        }
+        Box {
+            IconButton(onClick = { viewModel.setTab(Tab.NOTIFIKASI) }) {
+                Icon(Icons.Outlined.Notifications, contentDescription = "Notifikasi")
+            }
+            if (state.unread > 0) {
+                Badge(
+                    Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 6.dp),
+                    containerColor = MaterialTheme.colorScheme.error
+                ) { Text(if (state.unread > 99) "99+" else state.unread.toString()) }
+            }
+        }
+    }
+}
+
+// ---------- Beranda ----------
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(viewModel: MainViewModel, state: UiState) {
+    var searchOpen by remember { mutableStateOf(state.query.isNotBlank()) }
+    var searchText by remember { mutableStateOf(state.query) }
+    Column(Modifier.fillMaxSize()) {
+        AppHeader(state, viewModel) { searchOpen = !searchOpen }
+        if (searchOpen) {
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                placeholder = { Text("Cari kejadian, info, tempat…") },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchText.isNotEmpty()) {
+                        IconButton(onClick = {
+                            searchText = ""
+                            viewModel.search("")
+                        }) { Icon(Icons.Filled.Close, contentDescription = "Bersihkan") }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                    onSearch = { viewModel.search(searchText) }
+                )
+            )
+        }
+        Text(
+            "Kecamatan", fontWeight = FontWeight.Bold, fontSize = 15.sp,
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                FilterPill("Semua", state.kecamatan == null) { viewModel.setKecamatan(null) }
+            }
+            items(Districts) { district ->
+                FilterPill(district, state.kecamatan == district) {
+                    viewModel.setKecamatan(if (state.kecamatan == district) null else district)
+                }
+            }
+        }
+        Text(
+            "Category", fontWeight = FontWeight.Bold, fontSize = 15.sp,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                FilterPill("Semua", state.category == null) { viewModel.setCategory(null) }
+            }
+            items(Categories) { category ->
+                FilterPill(
+                    label = category,
+                    selected = state.category == category,
+                    icon = categoryIcon(category)
+                ) {
+                    viewModel.setCategory(if (state.category == category) null else category)
+                }
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SortMode.entries.forEach { sort ->
+                val selected = state.sort == sort
+                Text(
+                    sort.label, fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    color = if (selected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { viewModel.setSort(sort) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (state.queued.isNotEmpty()) {
+                Icon(
+                    Icons.Outlined.CloudUpload, contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.tertiary
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "${state.queued.size} antrean", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+            }
+        }
+        PullToRefreshBox(
+            isRefreshing = state.feedRefreshing,
+            onRefresh = {
+                viewModel.loadFeed(refreshing = true)
+                viewModel.flushQueue()
+            },
+            modifier = Modifier.fillMaxSize()
+        ) {
+            when {
+                state.feedLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        LogoPin(size = 56.dp)
+                        Spacer(Modifier.height(14.dp))
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Memuat kabar Temanggung…",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-            }
-        ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) {
-                val selected = state.posts.firstOrNull { it.id == selectedPostId }
-                when {
-                    selected != null -> PostDetailScreen(state, selected, vm) { selectedPostId = null }
-                    tab == 0 -> FeedScreen(state, vm) { selectedPostId = it }
-                    tab == 1 -> MapFacilitiesScreen(state, vm)
-                    tab == 2 -> CreatePostScreen(state, vm) { tab = 0 }
-                    tab == 3 -> NotificationsScreen(state, vm)
-                    else -> ProfileScreen(state, vm) { selectedPostId = it }
-                }
-            }
-        }
-    }
-}
-
-private fun timeLabel(ts: Long): String {
-    val diff = System.currentTimeMillis() - ts
-    return when {
-        diff < 3600_000 -> "${maxOf(1, diff / 60_000)} mnt lalu"
-        diff < 86400_000 -> "${diff / 3600_000} jam lalu"
-        else -> SimpleDateFormat("d MMM, HH.mm", Locale("in", "ID")).format(Date(ts))
-    }
-}
-
-@Composable
-private fun StatusChip(status: String) {
-    val color = when (status) {
-        "Aktif" -> Color(0xFFC62828); "Butuh Konfirmasi" -> Amber
-        "Terverifikasi" -> Teal; else -> Color(0xFF2E7D32)
-    }
-    AssistChip(onClick = {}, label = { Text(status) },
-        colors = AssistChipDefaults.assistChipColors(labelColor = color))
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun FeedScreen(state: UiState, vm: MainViewModel, openPost: (String) -> Unit) {
-    var refreshing by remember { mutableStateOf(false) }
-    val pullState = rememberPullToRefreshState()
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text("Temanggung Kita", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("Forum warga Kabupaten Temanggung • offline-first", style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(state.query, vm::setQuery, Modifier.fillMaxWidth(),
-                placeholder = { Text("Cari kejadian, kecamatan, tag…") },
-                leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true,
-                shape = RoundedCornerShape(16.dp))
-        }
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { FilterChip(state.district == null, { vm.setDistrict(null) }, label = { Text("Semua kecamatan") }) }
-            items(Districts) { d -> FilterChip(state.district == d, { vm.setDistrict(if (state.district == d) null else d) }, label = { Text(d) }) }
-        }
-        Spacer(Modifier.height(6.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { FilterChip(state.category == null, { vm.setCategory(null) }, label = { Text("Semua kategori") }) }
-            items(Categories) { c -> FilterChip(state.category == c, { vm.setCategory(if (state.category == c) null else c) }, label = { Text(c) }) }
-        }
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Urut:", style = MaterialTheme.typography.labelLarge)
-            SortMode.values().forEach { mode ->
-                FilterChip(state.sort == mode, { vm.setSort(mode) }, label = { Text(mode.label) }, modifier = Modifier.padding(start = 6.dp))
-            }
-        }
-        PullToRefreshBox(isRefreshing = refreshing, onRefresh = {
-            refreshing = true; vm.refresh(); refreshing = false
-        }, state = pullState, modifier = Modifier.weight(1f)) {
-            if (state.loading) {
-                LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(4) {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
-                                Box(Modifier.fillMaxWidth(0.7f).height(18.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
-                                Spacer(Modifier.height(8.dp))
-                                Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
-                                Spacer(Modifier.height(6.dp))
-                                Box(Modifier.fillMaxWidth(0.5f).height(14.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
-                            }
+                state.feedError != null && state.posts.isEmpty() -> ErrorState(
+                    message = state.feedError,
+                    onRetry = { viewModel.loadFeed() }
+                )
+                state.posts.isEmpty() -> EmptyFeed(state, viewModel)
+                else -> LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    if (state.fromCache) {
+                        item {
+                            InfoBanner(
+                                "Menampilkan data tersimpan. Tarik ke bawah untuk menyegarkan."
+                            )
                         }
                     }
-                }
-            } else if (state.visiblePosts.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Belum ada postingan yang cocok.\nCoba longgarkan filter atau buat laporan pertama.", textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            } else {
-                LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(state.visiblePosts, key = { it.id }) { post ->
-                        PostCard(post, state.profile.dataSaver, { openPost(post.id) }, { vm.toggleBookmark(post) })
+                    items(state.posts, key = { it.id }) { post ->
+                        PostCard(post, state, viewModel)
                     }
                 }
             }
@@ -179,461 +500,499 @@ fun FeedScreen(state: UiState, vm: MainViewModel, openPost: (String) -> Unit) {
 }
 
 @Composable
-private fun PostCard(post: PostEntity, dataSaver: Boolean, onClick: () -> Unit, onBookmark: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(18.dp)) {
+fun FilterPill(label: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
+    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimary
+    else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .border(
+                1.dp,
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outline,
+                RoundedCornerShape(50)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(5.dp))
+        }
+        Text(
+            label, color = fg, fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
+
+fun categoryIcon(category: String): ImageVector = when (category) {
+    "Kejadian" -> Icons.Outlined.WarningAmber
+    "Info Warga" -> Icons.Outlined.Campaign
+    "Tanya Jawab" -> Icons.Outlined.Forum
+    "Kehilangan" -> Icons.Outlined.Search
+    "Temuan" -> Icons.Outlined.Inventory2
+    "Komunitas" -> Icons.Outlined.Groups
+    "Budaya" -> Icons.Outlined.TheaterComedy
+    else -> Icons.Outlined.Label
+}
+
+fun categoryColors(category: String, urgent: Boolean): Pair<Color, Color> = when {
+    urgent -> Color(0xFFF9DEDC) to Color(0xFF8C1D18)
+    category == "Kejadian" -> Color(0xFFF9DEDC) to Color(0xFF8C1D18)
+    category == "Info Warga" -> Color(0xFFDCE9F7) to Color(0xFF1D4E79)
+    category == "Tanya Jawab" -> Color(0xFFE7DEF5) to Color(0xFF4A2C82)
+    category == "Kehilangan" -> Color(0xFFFBE3C5) to Color(0xFF7A4A08)
+    category == "Temuan" -> Color(0xFFD3EFEA) to Color(0xFF14524A)
+    category == "Komunitas" -> Color(0xFFDCE8DD) to Color(0xFF1E5B4A)
+    category == "Budaya" -> Color(0xFFF6E3B4) to Color(0xFF6B4E05)
+    else -> Color(0xFFECE7D8) to Color(0xFF4A4636)
+}
+
+fun statusColors(label: String): Pair<Color, Color> = when (label) {
+    "AKTIF" -> Color(0xFFF6E3B4) to Color(0xFF6B4E05)
+    "TERVERIFIKASI" -> Color(0xFFD3E8D2) to Color(0xFF1E5B2E)
+    "Butuh Konfirmasi" -> Color(0xFFFBE3C5) to Color(0xFF7A4A08)
+    "Selesai" -> Color(0xFFE3E0D8) to Color(0xFF5A574C)
+    else -> Color(0xFFECE7D8) to Color(0xFF4A4636)
+}
+
+@Composable
+fun LabelPill(text: String, bg: Color, fg: Color) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+    ) {
+        Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+// ---------- Kartu postingan ----------
+@Composable
+fun PostCard(post: Post, state: UiState, viewModel: MainViewModel) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var reportOpen by remember { mutableStateOf(false) }
+    var deleteOpen by remember { mutableStateOf(false) }
+    val isMine = state.me != null &&
+        (post.authorId == state.me.id || post.authorUsername == state.me.username)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(3.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        onClick = { viewModel.openDetail(post.id) }
+    ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                    Text(post.authorName.take(1).uppercase(), fontWeight = FontWeight.Bold)
+                val (bg, fg) = categoryColors(post.category, post.urgent)
+                val label = buildString {
+                    if (post.urgent) append("DARURAT")
+                    else append(post.category.ifBlank { "INFO" }.uppercase())
+                    if (post.kecamatan.isNotBlank()) append(" • ${post.kecamatan.uppercase()}")
+                    val time = relativeTime(post.created)
+                    if (time.isNotBlank()) append(" • $time")
                 }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(post.authorName, fontWeight = FontWeight.SemiBold)
-                    Text("${post.district} • ${timeLabel(post.createdAt)}${if (post.isSample) " • contoh" else ""}${if (post.syncState == "pending") " • antrean offline" else ""}",
-                        style = MaterialTheme.typography.bodySmall)
+                LabelPill(label, bg, fg)
+                if (post.pinned) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        Icons.Filled.PushPin, contentDescription = "Disematkan",
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.tertiary
+                    )
                 }
-                if (post.pinned) Icon(Icons.Default.PushPin, "Disematkan", tint = Amber)
-                IconButton(onClick = onBookmark) {
-                    Icon(if (post.bookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, "Bookmark")
+                Spacer(Modifier.weight(1f))
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "Menu postingan")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (post.bookmarked) "Hapus bookmark" else "Bookmark") },
+                            leadingIcon = {
+                                Icon(
+                                    if (post.bookmarked) Icons.Filled.Bookmark
+                                    else Icons.Outlined.BookmarkBorder,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                viewModel.toggleBookmark(post.id)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Laporkan") },
+                            leadingIcon = { Icon(Icons.Outlined.Flag, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                if (viewModel.requireLogin()) reportOpen = true
+                            }
+                        )
+                        if (isMine) {
+                            DropdownMenuItem(
+                                text = { Text("Hapus postingan") },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Delete, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    deleteOpen = true
+                                }
+                            )
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(post.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(post.body, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
-            if (!dataSaver && post.photoUris.isNotBlank())
-                Text("📷 ${post.photoUris.split("|").size} foto terlampir", style = MaterialTheme.typography.bodySmall)
-            if (dataSaver && post.photoUris.isNotBlank())
-                Text("Mode hemat data: foto tidak dimuat otomatis", style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                StatusChip(post.status)
-                AssistChip(onClick = {}, label = { Text(post.category) })
-                Text("✓ ${post.confirmStill} masih • ${post.confirmDone} beres", style = MaterialTheme.typography.bodySmall)
-            }
-            if (post.moderation == "pending")
-                Text("Menunggu moderasi", color = Amber, style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
-
-@Composable
-fun PostDetailScreen(state: UiState, post: PostEntity, vm: MainViewModel, back: () -> Unit) {
-    var commentText by remember { mutableStateOf("") }
-    var replyTo by remember { mutableStateOf<CommentEntity?>(null) }
-    var showReport by remember { mutableStateOf(false) }
-    val comments = state.comments.filter { it.postId == post.id }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back) { Icon(Icons.Default.ArrowBack, "Kembali") }
-            Text("Detail Laporan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { vm.toggleBookmark(post) }) {
-                Icon(if (post.bookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, "Bookmark")
-            }
-            IconButton(onClick = { showReport = true }) { Icon(Icons.Default.Flag, "Laporkan") }
-        }
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
-            item {
-                Text(post.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("${post.authorName} • ${post.district} • ${timeLabel(post.createdAt)}", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { StatusChip(post.status); AssistChip(onClick = {}, label = { Text(post.category) }) }
-                Spacer(Modifier.height(8.dp))
-                Text(post.body)
-                Text("Pin perkiraan tingkat kecamatan (privasi): ${"%.3f".format(post.lat)}, ${"%.3f".format(post.lng)}",
-                    style = MaterialTheme.typography.bodySmall)
-                if (!state.profile.dataSaver) PhotoStrip(post.photoUris)
-                Spacer(Modifier.height(12.dp))
-                Text("Konfirmasi komunitas", fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.confirm(post, true) }) { Text("Masih terjadi (${post.confirmStill})") }
-                    OutlinedButton(onClick = { vm.confirm(post, false) }) { Text("Sudah beres (${post.confirmDone})") }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Komentar (${comments.size})", fontWeight = FontWeight.Bold)
-            }
-            items(comments.filter { it.level == 0 || it.parentId == null }, key = { it.id }) { c ->
-                CommentBlock(c, comments, vm) { replyTo = it }
-            }
-        }
-        if (replyTo != null) {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Membalas ${replyTo!!.authorName}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { replyTo = null }) { Text("Batal") }
-            }
-        }
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(commentText, { commentText = it }, Modifier.weight(1f),
-                placeholder = { Text("Tulis komentar sopan…") }, shape = RoundedCornerShape(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = {
-                vm.addComment(post.id, replyTo?.id, (replyTo?.level ?: -1) + 1, commentText)
-                commentText = ""; replyTo = null
-            }) { Text("Kirim") }
-        }
-    }
-    if (showReport) {
-        AlertDialog(onDismissRequest = { showReport = false }, title = { Text("Laporkan postingan") },
-            text = {
-                Column {
-                    ReportReasons.forEach { reason ->
-                        TextButton(onClick = { vm.report(post.id, reason); showReport = false }) { Text(reason) }
-                    }
-                }
-            }, confirmButton = {}, dismissButton = { TextButton(onClick = { showReport = false }) { Text("Batal") } })
-    }
-}
-
-@Composable
-private fun CommentBlock(comment: CommentEntity, all: List<CommentEntity>, vm: MainViewModel, onReply: (CommentEntity) -> Unit) {
-    val hidden = comment.upvotes < -2
-    Column(Modifier.padding(start = (comment.level * 18).dp)) {
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-            Column(Modifier.padding(12.dp)) {
-                Text(comment.authorName, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                Text(if (hidden) "Komentar disembunyikan karena skor rendah." else comment.body)
-                Row {
-                    TextButton(onClick = { vm.upvote(comment.id) }) { Text("▲ ${comment.upvotes}") }
-                    if (comment.level < 2) TextButton(onClick = { onReply(comment) }) { Text("Balas") }
-                }
-            }
-        }
-        all.filter { it.parentId == comment.id }.forEach { child ->
-            Spacer(Modifier.height(6.dp)); CommentBlock(child, all, vm, onReply)
-        }
-    }
-}
-
-@Composable
-private fun PhotoStrip(photoUris: String) {
-    if (photoUris.isBlank()) return
-    val context = LocalContext.current
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-        items(photoUris.split("|")) { uriString ->
-            val bitmap = remember(uriString) {
-                try {
-                    context.contentResolver.openInputStream(Uri.parse(uriString))?.use {
-                        BitmapFactory.decodeStream(it)?.asImageBitmap()
-                    }
-                } catch (e: Exception) { null }
-            }
-            if (bitmap != null) Image(bitmap, null, Modifier.size(140.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
-            else Box(Modifier.size(140.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { Text("Foto") }
-        }
-    }
-}
-
-@Composable
-fun MapFacilitiesScreen(state: UiState, vm: MainViewModel) {
-    val context = LocalContext.current
-    var showEvents by remember { mutableStateOf(true) }
-    var showFacilities by remember { mutableStateOf(true) }
-    var selectedFacility by remember { mutableStateOf<FacilityEntity?>(null) }
-    var locationGranted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { locationGranted = it }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Peta & Fasilitas", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text("Peta skematik Temanggung (pin perkiraan kecamatan). Peta jalan penuh via tombol Navigasi.", style = MaterialTheme.typography.bodySmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-            FilterChip(showEvents, { showEvents = !showEvents }, label = { Text("Kejadian Aktif") })
-            FilterChip(showFacilities, { showFacilities = !showFacilities }, label = { Text("Ruang Tenang / Fasilitas") })
-        }
-        if (!locationGranted) {
-            OutlinedButton(onClick = { permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) {
-                Icon(Icons.Default.MyLocation, null); Spacer(Modifier.width(6.dp)); Text("Izinkan lokasi kasar (foreground saja)")
-            }
-        } else Text("Lokasi kasar aktif untuk urutan terdekat (tidak dibagikan).", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        // Peta Compose sederhana: proyeksi lat/lng wilayah Temanggung ke kanvas.
-        Card(Modifier.fillMaxWidth().height(300.dp), shape = RoundedCornerShape(20.dp)) {
-            Canvas(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFDCEFE6), Color(0xFFF3EAD3))))) {
-                val minLat = -7.42; val maxLat = -7.12; val minLng = 109.95; val maxLng = 110.35
-                fun project(lat: Double, lng: Double) = Offset(
-                    ((lng - minLng) / (maxLng - minLng) * size.width).toFloat(),
-                    ((maxLat - lat) / (maxLat - minLat) * size.height).toFloat()
-                )
-                // Gunung Sumbing & Sindoro skematik
-                listOf(Offset(size.width * 0.25f, size.height * 0.35f), Offset(size.width * 0.62f, size.height * 0.22f)).forEach { c ->
-                    drawCircle(Color(0xFF9DBE9C), radius = 52f, center = c)
-                    drawCircle(Color(0xFF6E9B6A), radius = 30f, center = c)
-                }
-                drawLine(Color.White, Offset(0f, size.height * 0.75f), Offset(size.width, size.height * 0.3f), strokeWidth = 10f)
-                drawLine(Color(0xFFB0BEC5), Offset(size.width * 0.1f, size.height), Offset(size.width * 0.55f, 0f), strokeWidth = 7f)
-                if (showEvents) state.posts.filter { it.category == "Kejadian" && it.status != "Selesai/Sudah Beres" && it.moderation == "approved" }
-                    .forEach { drawCircle(Color(0xFFC62828), radius = 13f, center = project(it.lat, it.lng)); drawCircle(Color.White, radius = 5f, center = project(it.lat, it.lng)) }
-                if (showFacilities) state.facilities.forEach {
-                    drawCircle(Teal, radius = 12f, center = project(it.lat, it.lng)); drawCircle(Color.White, radius = 5f, center = project(it.lat, it.lng))
-                }
-            }
-        }
-        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("● Kejadian aktif", color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
-            Text("● Fasilitas publik", color = Teal, style = MaterialTheme.typography.bodySmall)
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-            if (showFacilities) items(state.facilities, key = { it.id }) { f ->
-                Card(Modifier.fillMaxWidth().clickable { selectedFacility = f }, shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(f.name, fontWeight = FontWeight.Bold)
-                        Text("${f.type} • ${f.district} • ${f.openHours}", style = MaterialTheme.typography.bodySmall)
-                        Text(f.accessibilityTags, style = MaterialTheme.typography.bodySmall)
-                        Text("Diverifikasi ${f.verifiedCount} warga", style = MaterialTheme.typography.bodySmall, color = Teal)
-                    }
-                }
-            }
-        }
-    }
-    selectedFacility?.let { f ->
-        AlertDialog(onDismissRequest = { selectedFacility = null }, title = { Text(f.name) },
-            text = { Text("${f.type}\n${f.addressHint}, ${f.district}\nJam buka: ${f.openHours}\nAksesibilitas: ${f.accessibilityTags}\nDiverifikasi ${f.verifiedCount} warga") },
-            confirmButton = {
-                Row {
-                    TextButton(onClick = { vm.verifyFacility(f.id, true); selectedFacility = null }) { Text("Masih sesuai? Ya") }
-                    TextButton(onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:${f.lat},${f.lng}?q=${f.lat},${f.lng}(${Uri.encode(f.name)})"))
-                        context.startActivity(intent)
-                    }) { Text("Navigasi") }
-                }
-            },
-            dismissButton = { TextButton(onClick = { selectedFacility = null }) { Text("Tutup") } })
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun CreatePostScreen(state: UiState, vm: MainViewModel, done: () -> Unit) {
-    var kind by remember { mutableStateOf("Kejadian") }
-    var title by remember { mutableStateOf("") }
-    var body by remember { mutableStateOf("") }
-    var district by remember { mutableStateOf("Temanggung") }
-    var status by remember { mutableStateOf("Aktif") }
-    var disclaimer by remember { mutableStateOf(false) }
-    var photos by remember { mutableStateOf<List<String>>(emptyList()) }
-    var showEthics by remember { mutableStateOf(!state.profile.ethicsAccepted) }
-    var facilityType by remember { mutableStateOf(FacilityTypes[0]) }
-    var openHours by remember { mutableStateOf("06.00–18.00") }
-    val photoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        photos = uris.take(3).map { it.toString() }
-    }
-    if (showEthics) {
-        AlertDialog(onDismissRequest = {}, title = { Text("Aturan & Etika Warga") },
-            text = { Text("• Dilarang mengunggah foto korban secara terbuka.\n• Dilarang doxxing nomor HP/plat tanpa konteks resmi; samarkan wajah dan plat.\n• Iklan/jual-beli dipisah dari feed berita.\n• Tulis hanya info yang kamu yakini akurat, tandai bila belum terkonfirmasi.") },
-            confirmButton = {
-                Button(onClick = {
-                    vm.saveProfile(state.profile.copy(ethicsAccepted = true)); showEthics = false
-                }) { Text("Saya paham & setuju") }
-            })
-    }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Text("Buat Postingan", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("Lokasi hanya perkiraan tingkat kecamatan demi privasi.", style = MaterialTheme.typography.bodySmall)
-        }
-        item {
-            Text("Jenis", fontWeight = FontWeight.Bold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(Categories + "Tambah Titik Fasilitas") { c ->
-                    FilterChip(kind == c, { kind = c }, label = { Text(c) })
-                }
-            }
-        }
-        item { OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text(if (kind == "Tambah Titik Fasilitas") "Nama fasilitas *" else "Judul *") }) }
-        item { OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().height(130.dp), label = { Text("Isi / keterangan") }) }
-        item {
-            Text("Kecamatan *", fontWeight = FontWeight.Bold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(Districts) { d -> FilterChip(district == d, { district = d }, label = { Text(d) }) }
-            }
-        }
-        if (kind == "Tambah Titik Fasilitas") {
-            item {
-                Text("Jenis fasilitas", fontWeight = FontWeight.Bold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(FacilityTypes) { t -> FilterChip(facilityType == t, { facilityType = t }, label = { Text(t) }) }
-                }
-            }
-            item { OutlinedTextField(openHours, { openHours = it }, Modifier.fillMaxWidth(), label = { Text("Jam buka") }) }
-        } else {
-            item {
-                Text("Status laporan", fontWeight = FontWeight.Bold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(PostStatuses) { s -> FilterChip(status == s, { status = s }, label = { Text(s) }) }
-                }
-            }
-            item {
-                OutlinedButton(onClick = { photoLauncher.launch("image/*") }) {
-                    Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(6.dp))
-                    Text("Tambah foto (${photos.size}/3)")
-                }
-                Text("Foto dikompresi saat sinkronisasi. Samarkan wajah & plat nomor sebelum unggah; blur otomatis belum tersedia.",
-                    style = MaterialTheme.typography.bodySmall)
-                if (!state.profile.dataSaver) PhotoStrip(photos.joinToString("|"))
-            }
-        }
-        item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(disclaimer, { disclaimer = it })
-                Text("Saya menyatakan info ini akurat sejauh yang saya tahu dan bukan hoaks. *")
+                if (post.urgent) {
+                    Icon(
+                        Icons.Filled.Warning, contentDescription = null,
+                        tint = Color(0xFFB3261E), modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    post.title, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    lineHeight = 23.sp, modifier = Modifier.weight(1f)
+                )
             }
-        }
-        item {
-            Button(
-                onClick = {
-                    if (kind == "Tambah Titik Fasilitas")
-                        vm.createFacility(title, facilityType, district, openHours, body.ifBlank { "perlu verifikasi warga" }, done)
-                    else vm.createPost(title, body, kind, district, status, photos, done)
+            if (!post.photoUrl.isNullOrBlank()) {
+                Spacer(Modifier.height(10.dp))
+                RemotePhoto(
+                    url = post.photoUrl,
+                    dataSaver = state.dataSaver,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            val sLabel = statusLabel(post.status)
+            val (sBg, sFg) = statusColors(sLabel)
+            LabelPill(sLabel, sBg, sFg)
+            if (post.body.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    post.body, fontSize = 14.sp, lineHeight = 20.sp,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                buildString {
+                    append(post.authorName.ifBlank { post.authorUsername })
+                    if (post.authorUsername.isNotBlank()) append(" (@${post.authorUsername})")
                 },
-                enabled = title.isNotBlank() && disclaimer,
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) { Text("Simpan & antrekan sinkronisasi") }
-            if (title.isBlank() || !disclaimer)
-                Text("Judul dan disclaimer wajib diisi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
-    }
-}
-
-@Composable
-fun NotificationsScreen(state: UiState, vm: MainViewModel) {
-    LaunchedEffect(Unit) { vm.markNotificationsRead() }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Notifikasi", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text("Balasan, konfirmasi, posko/kecamatan diikuti, dan status moderasi. Push FCM aktif setelah server tersambung.",
-            style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(12.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(state.notifications, key = { it.id }) { n ->
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(n.title, fontWeight = FontWeight.Bold)
-                        Text(n.body)
-                        Text("${n.kind} • ${timeLabel(n.createdAt)}", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ProfileScreen(state: UiState, vm: MainViewModel, openPost: (String) -> Unit) {
-    val context = LocalContext.current
-    var name by remember(state.profile.name) { mutableStateOf(state.profile.name) }
-    var email by remember(state.profile.email) { mutableStateOf(state.profile.email) }
-    var showDelete by remember { mutableStateOf(false) }
-    val favorites = state.profile.favoriteDistricts.split(",").filter { it.isNotBlank() }
-    val myPosts = state.posts.filter { it.authorId == state.userId }
-    val bookmarks = state.posts.filter { it.bookmarked }
-    val badge = when {
-        state.profile.reputation >= 500 -> "Warga Terpercaya"
-        state.profile.reputation >= 200 -> "Kontributor Aktif"
-        else -> "Warga Baru"
-    }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Text("Profil", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                            Text(state.profile.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(state.profile.name, fontWeight = FontWeight.Bold)
-                            Text("🏅 $badge • reputasi ${state.profile.reputation}")
-                            Text("Antrean offline: ${state.pendingCount} postingan", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text("Masuk lokal sementara (nama/email). OTP Supabase aktif setelah backend tersambung.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nama tampil") })
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") })
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { vm.saveProfile(state.profile.copy(name = name.ifBlank { "Warga Temanggung" }, email = email)) }) { Text("Simpan profil") }
-                }
-            }
-        }
-        item {
-            Text("Kecamatan favorit", fontWeight = FontWeight.Bold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(Districts) { d ->
-                    FilterChip(d in favorites, {
-                        val next = if (d in favorites) favorites - d else favorites + d
-                        vm.saveProfile(state.profile.copy(favoriteDistricts = next.joinToString(",")))
-                    }, label = { Text(d) })
-                }
-            }
-        }
-        item {
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Mode hemat data / darurat", fontWeight = FontWeight.Bold)
-                            Text("Teks saja, foto tidak dimuat otomatis saat sinyal lemah.", style = MaterialTheme.typography.bodySmall)
-                        }
-                        Switch(state.profile.dataSaver, { vm.saveProfile(state.profile.copy(dataSaver = it)) })
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Tema gelap", fontWeight = FontWeight.Bold)
-                            Text("Kosong = mengikuti sistem.", style = MaterialTheme.typography.bodySmall)
-                        }
-                        Switch(state.profile.darkTheme ?: isSystemInDarkTheme(), { vm.saveProfile(state.profile.copy(darkTheme = it)) })
-                    }
-                }
-            }
-        }
-        item { Text("Bookmark (${bookmarks.size})", fontWeight = FontWeight.Bold) }
-        items(bookmarks, key = { "b" + it.id }) { post -> PostCard(post, state.profile.dataSaver, { openPost(post.id) }, { vm.toggleBookmark(post) }) }
-        item { Text("Riwayat laporan saya (${myPosts.size})", fontWeight = FontWeight.Bold) }
-        items(myPosts, key = { "m" + it.id }) { post -> PostCard(post, state.profile.dataSaver, { openPost(post.id) }, { vm.toggleBookmark(post) }) }
-        item {
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Panel Moderasi (demo lokal)", fontWeight = FontWeight.Bold)
-                    Text("Pending/hidden: ${state.posts.count { it.moderation == "pending" || it.moderation == "hidden" }} postingan",
-                        style = MaterialTheme.typography.bodySmall)
-                    state.posts.filter { it.moderation == "pending" || it.moderation == "hidden" }.take(5).forEach { post ->
-                        Text("• ${post.title} (${post.moderation}, ${post.reportCount} laporan)", style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = { vm.moderate(post, "approved") }) { Text("Setujui") }
-                            OutlinedButton(onClick = { vm.moderate(post, "rejected") }) { Text("Tolak") }
-                            OutlinedButton(onClick = { vm.moderate(post, "approved", pinned = true) }) { Text("Pin") }
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Suspend akun saya (uji moderasi)", Modifier.weight(1f))
-                        Switch(state.profile.suspended, { vm.saveProfile(state.profile.copy(suspended = it)) })
-                    }
-                }
-            }
-        }
-        item {
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
-                    val text = "Ekspor data Temanggung Kita\nNama: ${state.profile.name}\nEmail: ${state.profile.email}\n" +
-                        "Favorit: ${state.profile.favoriteDistricts}\nPostingan saya: ${myPosts.size}\nBookmark: ${bookmarks.size}"
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
-                    }, "Ekspor data"))
-                }) { Text("Export data") }
-                OutlinedButton(onClick = { showDelete = true }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                    Text("Delete account")
-                }
+                ActionPill(
+                    icon = Icons.Outlined.ThumbUp,
+                    label = "Masih Terjadi (${post.confirmStill})",
+                    active = post.myConfirm == "still"
+                ) { viewModel.confirm(post.id, "still") }
+                ActionPill(
+                    icon = Icons.Outlined.Check,
+                    label = if (post.confirmDone > 0) "Sudah Beres (${post.confirmDone})"
+                    else "Sudah Beres",
+                    active = post.myConfirm == "done"
+                ) { viewModel.confirm(post.id, "done") }
+                ActionPill(
+                    icon = Icons.AutoMirrored.Filled.Comment,
+                    label = "${post.commentCount} Komentar",
+                    active = false
+                ) { viewModel.openDetail(post.id) }
             }
-            Spacer(Modifier.height(8.dp))
-            Text("Temanggung Kita v1.0.0\nPengembang: Thoriq Ichsani — Temanggung, Jawa Tengah, Indonesia",
-                style = MaterialTheme.typography.bodySmall)
         }
     }
-    if (showDelete) {
-        AlertDialog(onDismissRequest = { showDelete = false }, title = { Text("Hapus akun lokal?") },
-            text = { Text("Postingan dan profil lokalmu akan dihapus dari perangkat ini.") },
-            confirmButton = { Button(onClick = { vm.deleteAccount(); showDelete = false }) { Text("Hapus") } },
-            dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Batal") } })
+    if (reportOpen) {
+        ReportDialog(
+            onDismiss = { reportOpen = false },
+            onReport = { reason ->
+                reportOpen = false
+                viewModel.report(post.id, reason)
+            }
+        )
+    }
+    if (deleteOpen) {
+        ConfirmDialog(
+            title = "Hapus postingan?",
+            body = "\"${post.title}\" akan dihapus permanen.",
+            confirmLabel = "Hapus",
+            onDismiss = { deleteOpen = false },
+            onConfirm = {
+                deleteOpen = false
+                viewModel.deletePost(post.id)
+            }
+        )
+    }
+}
+
+@Composable
+fun ActionPill(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+    val borderColor = if (active) MaterialTheme.colorScheme.primary
+    else MaterialTheme.colorScheme.outline
+    val fg = if (active) MaterialTheme.colorScheme.primary
+    else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+            )
+            .border(1.dp, borderColor, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(
+            label, fontSize = 13.sp, color = fg,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
+
+@Composable
+fun ReportDialog(onDismiss: () -> Unit, onReport: (String) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Laporkan postingan") },
+        text = {
+            Column {
+                Text(
+                    "Pilih alasan laporan. Laporanmu membantu moderator menjaga Temanggung Kita tetap aman.",
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                ReportReasons.forEach { reason ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onReport(reason) }
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Outlined.Flag, contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(reason, fontSize = 15.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
+fun ConfirmDialog(
+    title: String, body: String, confirmLabel: String,
+    onDismiss: () -> Unit, onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                )
+            ) { Text(confirmLabel) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
+fun InfoBanner(text: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Outlined.Info, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onTertiaryContainer)
+    }
+}
+
+@Composable
+fun ErrorState(message: String, onRetry: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            Icons.Outlined.CloudOff, contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(14.dp))
+        Text("Belum bisa memuat", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            message, fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onRetry, shape = RoundedCornerShape(50)) {
+            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Coba Lagi")
+        }
+    }
+}
+
+@Composable
+private fun EmptyFeed(state: UiState, viewModel: MainViewModel) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        LogoPin(size = 72.dp)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Belum ada kabar di sini", fontSize = 19.sp, fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            when {
+                state.query.isNotBlank() ->
+                    "Tidak ada hasil untuk \"${state.query}\". Coba kata kunci lain."
+                state.kecamatan != null || state.category != null ->
+                    "Belum ada postingan untuk filter ini. Jadilah yang pertama berbagi kabar!"
+                else ->
+                    "Temanggung sedang tenang. Punya kabar kejadian atau info warga? Bagikan lewat tombol Posting."
+            },
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(Modifier.height(18.dp))
+        Button(
+            onClick = { viewModel.openCreate() },
+            shape = RoundedCornerShape(50)
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Buat Postingan")
+        }
+        if (state.kecamatan != null || state.category != null || state.query.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = {
+                viewModel.setKecamatan(null)
+                viewModel.setCategory(null)
+                viewModel.search("")
+            }) { Text("Hapus semua filter") }
+        }
+    }
+}
+
+// ---------- Foto dari URL (tanpa library tambahan) ----------
+private val bitmapCache = mutableMapOf<String, Bitmap>()
+
+@Composable
+fun RemotePhoto(url: String, dataSaver: Boolean, modifier: Modifier = Modifier) {
+    var bitmap by remember(url) { mutableStateOf(bitmapCache[url]) }
+    var failed by remember(url) { mutableStateOf(false) }
+    var loadRequested by remember(url) { mutableStateOf(!dataSaver) }
+    LaunchedEffect(url, loadRequested) {
+        if (loadRequested && bitmap == null && !failed) {
+            try {
+                val loaded = withContext(Dispatchers.IO) {
+                    URL(url).openStream().use { BitmapFactory.decodeStream(it) }
+                }
+                if (loaded != null) {
+                    if (bitmapCache.size > 40) bitmapCache.clear()
+                    bitmapCache[url] = loaded
+                    bitmap = loaded
+                } else failed = true
+            } catch (_: Exception) {
+                failed = true
+            }
+        }
+    }
+    Box(
+        modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            bitmap != null -> Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Foto postingan",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    Icons.Outlined.BrokenImage, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Foto gagal dimuat", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            !loadRequested -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable { loadRequested = true }
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    Icons.Outlined.Image, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp)
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Mode hemat data aktif — ketuk untuk memuat foto", fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+            else -> CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp)
+            )
+        }
     }
 }

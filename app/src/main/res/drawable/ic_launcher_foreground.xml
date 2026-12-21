@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M54,18 L86,72 L68,72 L54,46 L40,72 L22,72 Z"/>
-    <path android:fillColor="#FFC107" android:pathData="M54,58 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M28,80 h52 v6 h-52 z"/>
+    <!-- Pin lokasi hijau tua -->
+    <path android:fillColor="#1E5B4A" android:pathData="M54,96 C54,96 24,66 24,44 C24,27 37,14 54,14 C71,14 84,27 84,44 C84,66 54,96 54,96 Z"/>
+    <!-- Lingkaran krem -->
+    <path android:fillColor="#F4F1E8" android:pathData="M54,62 m-21,0 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0"/>
+    <!-- Matahari mustard -->
+    <path android:fillColor="#E3B34C" android:pathData="M62,36 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"/>
+    <!-- Gunung sage -->
+    <path android:fillColor="#8FAE9B" android:pathData="M36,60 L50,38 L58,50 L64,43 L73,60 Z"/>
+    <!-- Punggung gunung hijau tua -->
+    <path android:fillColor="#1E5B4A" android:pathData="M36,60 L50,38 L54,45 L48,60 Z"/>
 </vector>

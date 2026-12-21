@@ -5,3 +5,5 @@ build/
 local-maven/
 *.iml
 .idea/
+
+web/*.apk
