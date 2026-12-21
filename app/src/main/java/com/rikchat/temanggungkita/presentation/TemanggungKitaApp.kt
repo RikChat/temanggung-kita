@@ -739,22 +739,30 @@ fun PostCard(post: Post, state: UiState, viewModel: MainViewModel) {
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionPill(
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CardActionPill(
                     icon = Icons.Outlined.ThumbUp,
-                    label = "Masih Terjadi (${post.confirmStill})",
-                    active = post.myConfirm == "still"
+                    label = "Masih Terjadi",
+                    count = post.confirmStill,
+                    active = post.myConfirm == "still",
+                    modifier = Modifier.weight(1f)
                 ) { viewModel.confirm(post.id, "still") }
-                ActionPill(
+                CardActionPill(
                     icon = Icons.Outlined.Check,
-                    label = if (post.confirmDone > 0) "Sudah Beres (${post.confirmDone})"
-                    else "Sudah Beres",
-                    active = post.myConfirm == "done"
+                    label = "Sudah Beres",
+                    count = post.confirmDone,
+                    active = post.myConfirm == "done",
+                    modifier = Modifier.weight(1f)
                 ) { viewModel.confirm(post.id, "done") }
-                ActionPill(
+                CardActionPill(
                     icon = Icons.AutoMirrored.Filled.Comment,
-                    label = "${post.commentCount} Komentar",
-                    active = false
+                    label = "Komentar",
+                    count = post.commentCount,
+                    active = false,
+                    modifier = Modifier.weight(1f)
                 ) { viewModel.openDetail(post.id) }
             }
         }
@@ -783,27 +791,70 @@ fun PostCard(post: Post, state: UiState, viewModel: MainViewModel) {
 }
 
 @Composable
-fun ActionPill(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+fun CardActionPill(
+    icon: ImageVector, label: String, count: Int, active: Boolean,
+    modifier: Modifier = Modifier, onClick: () -> Unit
+) {
     val borderColor = if (active) MaterialTheme.colorScheme.primary
     else MaterialTheme.colorScheme.outline
     val fg = if (active) MaterialTheme.colorScheme.primary
     else MaterialTheme.colorScheme.onSurface
-    Row(
-        Modifier
+    Column(
+        modifier
+            .height(52.dp)
             .clip(RoundedCornerShape(50))
             .background(
                 if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
             )
             .border(1.dp, borderColor, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(
+                count.toString(), fontSize = 14.sp, color = fg,
+                fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false
+            )
+        }
+        Text(
+            label, fontSize = 10.sp, lineHeight = 12.sp, color = fg,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+fun ActionPill(
+    icon: ImageVector, label: String, active: Boolean,
+    modifier: Modifier = Modifier, onClick: () -> Unit
+) {
+    val borderColor = if (active) MaterialTheme.colorScheme.primary
+    else MaterialTheme.colorScheme.outline
+    val fg = if (active) MaterialTheme.colorScheme.primary
+    else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+            )
+            .border(1.dp, borderColor, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
     ) {
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(5.dp))
         Text(
             label, fontSize = 13.sp, color = fg,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis
         )
     }
 }

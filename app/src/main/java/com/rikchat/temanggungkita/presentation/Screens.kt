@@ -512,16 +512,21 @@ fun DetailScreen(viewModel: MainViewModel, state: UiState) {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(Modifier.height(8.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
                                         ActionPill(
                                             Icons.Outlined.ThumbUp,
                                             "Masih Terjadi (${post.confirmStill})",
-                                            post.myConfirm == "still"
+                                            post.myConfirm == "still",
+                                            Modifier.weight(1f)
                                         ) { viewModel.confirm(post.id, "still") }
                                         ActionPill(
                                             Icons.Outlined.Check,
                                             "Sudah Beres (${post.confirmDone})",
-                                            post.myConfirm == "done"
+                                            post.myConfirm == "done",
+                                            Modifier.weight(1f)
                                         ) { viewModel.confirm(post.id, "done") }
                                     }
                                 }

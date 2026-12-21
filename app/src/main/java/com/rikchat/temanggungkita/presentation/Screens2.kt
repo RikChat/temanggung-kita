@@ -467,16 +467,21 @@ fun FacilityCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     ActionPill(
                         Icons.Outlined.Check, "Masih Sesuai",
-                        facility.myVerify == true
+                        facility.myVerify == true, Modifier.weight(1f)
                     ) { onVerify(true) }
                     ActionPill(
                         Icons.Outlined.Close, "Sudah Berubah",
-                        facility.myVerify == false
+                        facility.myVerify == false, Modifier.weight(1f)
                     ) { onVerify(false) }
-                    ActionPill(Icons.Outlined.Directions, "Rute", false) { onOpenMaps() }
+                    ActionPill(
+                        Icons.Outlined.Directions, "Rute", false, Modifier.weight(1f)
+                    ) { onOpenMaps() }
                 }
             }
         }
